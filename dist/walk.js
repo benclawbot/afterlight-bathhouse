@@ -20,7 +20,7 @@ export function createWalker({camera,canvas,colliders=[],onLock,onStep,motion=tr
   }
   function reset(){
     release();
-    Object.assign(state,{x:4,z:-6,yaw:Math.atan2(6,-9),pitch:Math.atan2(-.015,Math.hypot(6,9)),speed:0});
+    Object.assign(state,{x:1.42,z:1.56,yaw:Math.atan2(6.27,-5.29),pitch:Math.atan2(-.04,Math.hypot(6.27,5.29)),speed:0});
     walk=sway=step=turn=0; foot=1;
     collide();pose();
   }
