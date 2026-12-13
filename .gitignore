@@ -1,0 +1,6 @@
+node_modules/
+*.tgz
+*.o
+.DS_Store
+qa-private/
+.hero-cache/

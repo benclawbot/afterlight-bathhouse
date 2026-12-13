@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#191916"><meta name="description" content="A first-person walk through a derelict bathhouse, lit by the last sun of the day.">
+<title>Afterlight · The Last Bathhouse</title><link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+<main id="experience"><canvas id="view" aria-label="First-person view of the abandoned bathhouse"></canvas>
+<div class="mask" aria-hidden="true"></div><header class="identity"><h1>AFTERLIGHT</h1><p>THE LAST BATHHOUSE</p></header>
+<div class="location" aria-hidden="true">01 / <span id="location">SERVICE BAY</span></div><div id="reticle" aria-hidden="true"></div>
+<aside id="gate" aria-label="Enter the walk"><p class="eyebrow">FIELD RECORD / 01</p><p class="gatecopy">The pumps went quiet years ago. Someone has been sleeping here.</p><button id="enter" disabled>Loading the scene…</button><p id="hint">WASD or arrows to move · Mouse to look</p></aside>
+<nav class="controls" aria-label="Experience controls"><button id="sound" aria-pressed="false">Sound off</button><button id="settings" aria-haspopup="dialog">Options</button></nav>
+<p id="status" class="sr" role="status"></p>
+<dialog id="options" aria-labelledby="settings-title"><form method="dialog"><div class="dialog-top"><h2 id="settings-title">Field settings</h2><button>Close</button></div><p>Walk around freely. There are no objectives.</p>
+<label>Render quality<select id="quality"><option value="auto">Auto</option><option value="high">High</option><option value="balanced">Balanced</option><option value="low">Low</option></select></label>
+<label>Bodycam movement<input type="checkbox" id="motion"></label><label>Environment sound<input type="checkbox" id="audio"></label>
+<label>Lighting display<select id="lighting"><option value="full">Final render</option><option value="bounce">Baked bounce only</option><option value="sun">Direct sunlight only</option></select></label>
+<div class="dialog-bottom"><button type="button" id="reset">Return to entrance</button><button type="button" id="screen">Full screen</button></div><small>HDR rendering is tone-mapped for SDR screens.</small></form></dialog>
+<noscript>Afterlight needs JavaScript and WebGL 2.</noscript></main><script type="module" src="./main.js"></script></html>
