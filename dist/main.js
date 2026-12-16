@@ -15,8 +15,10 @@ try{const s=JSON.parse(localStorage.getItem('afterlight:v1'));if(s){if(['auto','
 const save=()=>{try{localStorage.setItem('afterlight:v1',JSON.stringify({quality:config.quality,motion:config.motion}))}catch{}};
 const message=t=>status.textContent=t;
 const zone=z=>z<-3.3?'SERVICE BAY':z<3.0?'PUMP GALLERY':'SUN COURT';
+let interrupted=false;
 function failure(err){
-  const webgl=/webgl|graphics context/i.test(err?.message||'');
+  if(interrupted)return;
+  const webgl=err?.name==='WebGLUnavailable';
   if(!webgl)console.error(err);
   enter.disabled=true;enter.textContent=webgl?'Walkthrough needs WebGL 2':'Scene unavailable';
   el('experience').classList.add('fallback');
@@ -75,9 +77,28 @@ function addExterior(scene,mats){
 }
 
 async function main(){
+  let renderer,walker;
+  // Listen before starting any asynchronous asset work. The cached sun depth,
+  // probes and reflection targets all need a fresh initialization after loss.
+  canvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();
+    if(interrupted)return;
+    interrupted=true;
+    renderer?.setAnimationLoop(null);
+    walker?.dispose();
+    el('options').close();
+    el('experience').classList.remove('playing');
+    el('experience').classList.add('fallback');
+    gate.hidden=false;
+    enter.textContent='Reload walk';enter.onclick=()=>location.reload();enter.disabled=false;
+    message(el('hint').textContent='Graphics interrupted. Reload to restart at the entrance.');
+  });
+  canvas.addEventListener('webglcontextrestored',()=>{
+    if(interrupted)message(el('hint').textContent='Graphics restored. Reload to rebuild the scene.');
+  });
   const context=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'default',failIfMajorPerformanceCaveat:false});
-  if(!context)throw Error('WebGL 2 is unavailable.');
-  const renderer=new T.WebGLRenderer({canvas,context,antialias:false,alpha:false});
+  if(!context)throw new DOMException('WebGL 2 is unavailable.','WebGLUnavailable');
+  renderer=new T.WebGLRenderer({canvas,context,antialias:false,alpha:false});
   renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NoToneMapping;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
   const hdrOK=renderer.extensions.has('EXT_color_buffer_float');
@@ -86,6 +107,7 @@ async function main(){
   const eye=new T.PerspectiveCamera(67,1,.055,74);
   const mats=buildMaterials();
   const [gi,hdr]=await Promise.all([irradiance(),new HDRLoader().loadAsync('./env/reinforced-concrete-02.hdr').catch(()=>null),mats.ready||Promise.resolve()]);
+  if(interrupted)return;
   if(hdr){
     hdr.mapping=T.EquirectangularReflectionMapping;
     scene.background=hdr;scene.backgroundRotation.y=1.58;scene.backgroundIntensity=.73;
@@ -108,13 +130,16 @@ async function main(){
   post.mapShadows(scene);for(const o of bare)o.visible=true;
   renderer.shadowMap.enabled=true;renderer.shadowMap.needsUpdate=true;
   const water=hdrOK?makeWater():null;if(water)scene.add(water);
-  let active=false,lockOnce=false,mode='balanced',w=1,h=1,last=performance.now(),lastZone='',exp=1.10;
-  const walker=createWalker({camera:eye,canvas,colliders,motion:config.motion,onLock(locked){
+  let active=false,paused=false,dirty=true,lockOnce=false,mode='balanced',w=1,h=1,last=performance.now(),lastZone='',exp=1.10;
+  walker=createWalker({camera:eye,canvas,colliders,motion:config.motion,onLock(locked){
+    if(interrupted)return;
     if(locked)lockOnce=true;
     else if(lockOnce&&!el('options').open){lockOnce=false;pause();}
   }});
   walker.setMuted(!config.audio);
   function sizing(){
+    if(interrupted)return;
+    dirty=true;
     const auto=coarse||navigator.hardwareConcurrency<6?'balanced':'high';
     mode=config.quality==='auto'?auto:config.quality;
     const factor=mode==='high'?Math.min(devicePixelRatio,1.45):mode==='balanced'?Math.min(devicePixelRatio,.95):.63;
@@ -126,12 +151,13 @@ async function main(){
     post.uniforms.grain.value=config.motion?.015:.006;
   }
   function pause(){
-    active=false;walker.stop();gate.hidden=false;enter.textContent='Continue walk';
+    if(interrupted)return;
+    active=false;paused=true;walker.stop();gate.hidden=false;enter.textContent='Continue walk';
     el('experience').classList.remove('playing');message('Walk paused.');
   }
   function start(){
-    if(el('options').open)return;
-    active=true;gate.hidden=true;el('experience').classList.add('playing');
+    if(interrupted||el('options').open)return;
+    active=true;paused=false;last=performance.now();gate.hidden=true;el('experience').classList.add('playing');
     walker.setMuted(!config.audio);walker.start({lock:!coarse});message('Walk started.');
   }
   function audio(value){
@@ -140,18 +166,19 @@ async function main(){
   el('settings').onclick=()=>{if(active)pause();el('options').showModal();};
   el('quality').value=config.quality;el('quality').onchange=e=>{config.quality=e.target.value;save();sizing();};
   el('motion').checked=config.motion;el('motion').onchange=e=>{config.motion=e.target.checked;walker.setMotion(config.motion);save();sizing();};
-  el('lighting').onchange=e=>{config.lighting=e.target.value;message(e.target.selectedOptions[0].textContent);};
+  el('lighting').onchange=e=>{dirty=true;config.lighting=e.target.value;message(e.target.selectedOptions[0].textContent);};
   el('sound').onclick=()=>audio(!config.audio);el('audio').onchange=e=>audio(e.target.checked);
   el('screen').hidden=!document.fullscreenEnabled;el('screen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else el('experience').requestFullscreen?.().catch(()=>{});};
-  el('reset').onclick=()=>{walker.reset();el('options').close();};
+  el('reset').onclick=()=>{walker.reset();dirty=true;el('options').close();};
   enter.onclick=start;enter.textContent='Enter the bathhouse';enter.disabled=false;
   el('hint').textContent=coarse?'Drag left to walk · Drag right to look':'WASD or arrows · Mouse or drag to look · Esc to pause';
   canvas.addEventListener('pointerdown',()=>{if(!active&&gate.hidden)start();});
   window.addEventListener('keydown',e=>{if(e.key==='Escape'&&active&&!document.pointerLockElement)pause();});
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer.setAnimationLoop(null);pause();failure(new Error('Graphics context lost. Reload to continue.'));});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)dirty=true;});
   window.addEventListener('resize',sizing);sizing();
   renderer.setAnimationLoop(ms=>{
-    if(document.hidden)return;
+    if(interrupted||document.hidden||(paused&&!dirty))return;
+    dirty=false;
     const dt=Math.max(.001,Math.min(.04,(ms-last)/1000));last=ms;
     if(active)walker.update(dt);
     eye.updateMatrixWorld();
@@ -160,7 +187,7 @@ async function main(){
     motes.visible=mode!=='low'&&config.lighting==='full';
     const indoors=1-T.MathUtils.smoothstep(eye.position.z,-3,7);
     const exposure=1.00+indoors*.25+(config.lighting==='bounce'?.18:0);
-    exp+=(exposure-exp)*(1-Math.exp(-dt*1.6));post.uniforms.exposure.value=exp;
+    exp=paused?exposure:exp+(exposure-exp)*(1-Math.exp(-dt*1.6));post.uniforms.exposure.value=exp;
     gi.gain.value=config.lighting==='sun'?0:1.18;
     sun.intensity=config.lighting==='bounce'?0:3.7;
     post.uniforms.aoGain.value=mode==='low'?.34:.65;

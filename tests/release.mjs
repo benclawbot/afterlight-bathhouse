@@ -1,7 +1,15 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 const root=path.resolve(import.meta.dirname,'../dist');
+const manifest=JSON.parse(fs.readFileSync(new URL('./assets-v1.sha256.json',import.meta.url),'utf8'));
+assert.equal(Object.keys(manifest).length,23);
+for(const [file,expected] of Object.entries(manifest)){
+  const content=fs.readFileSync(path.join(root,file));
+  assert.equal(createHash('sha256').update(content).digest('hex'),expected,file);
+}
+console.log('Asset bundle v1: 23 SHA-256 checks passed');
 const checked=[];
 function local(p){assert.ok(fs.statSync(path.join(root,p)).size>0,p);checked.push(p);}
 for(const p of ['index.html','style.css','main.js','lighting.js','walk.js','props.js','architecture.js','materials.js','vendor/three.module.js','vendor/three.core.min.js','vendor/LICENSE','vendor/addons/objects/Reflector.js','vendor/addons/loaders/HDRLoader.js','env/reinforced-concrete-02.hdr','gi/bake.json'])local(p);

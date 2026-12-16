@@ -12,11 +12,10 @@ Desktop: WASD or arrows, mouse look or drag, Escape to pause. Phone: drag on the
 
 ## Run or rebuild
 
-If starting from GitHub, unpack the [included asset bundle](./afterlight-assets.zip) into the repository root first:
-
-`python3 -m zipfile -e afterlight-assets.zip .`
+The repository includes the full v1 asset bundle in `dist/`. A fresh clone or unpacked GitHub source archive works as-is. No separate ZIP or package install is needed. Verify the 23 bundled files against [their SHA-256 manifest](tests/assets-v1.sha256.json):
 
 ```sh
+node tests/release.mjs --hero
 python3 -m http.server 8000 --directory dist
 # Open http://localhost:8000/
 g++ -std=c++17 -O3 -fopenmp tools/bake.cpp -o /tmp/afterlight-bake
